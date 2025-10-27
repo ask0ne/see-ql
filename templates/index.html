@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL</title>
+    <script src="https://unpkg.com/htmx.org@1.9.8"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: #272932;
+            color: #b2b7bb;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        
+        .mono {
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, monospace;
+        }
+        
+        .query-editor {
+            width: 100%;
+            min-height: 80px;
+            background: #1e2025;
+            color: #b2b7bb;
+            border: 1px solid #3a3d47;
+            resize: vertical;
+            font-size: 13px;
+            line-height: 1.4;
+            outline: none;
+        }
+        
+        .query-editor:focus {
+            border-color: #ba8f72;
+        }
+        
+        button {
+            background: #ba8f72;
+            color: #272932;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        
+        button:hover {
+            background: #c49984;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            text-align: left;
+            border: 1px solid #3a3d47;
+            font-size: 12px;
+        }
+        
+        th {
+            background: #1e2025;
+            color: #ba8f72;
+            font-weight: 600;
+        }
+        
+        tr:nth-child(even) {
+            background: #2a2d38;
+        }
+        
+        tr:hover {
+            background: #323641;
+        }
+        
+        .htmx-indicator { display: none; }
+        .htmx-request .htmx-indicator { display: inline; }
+        
+        .error {
+            background: #3d2323;
+            color: #ff9999;
+            border: 1px solid #5a2d2d;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #1e2025;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #ba8f72;
+        }
+        
+        .schema-toggle {
+            background: none;
+            color: #b2b7bb;
+            text-decoration: underline;
+            font-size: 11px;
+            padding: 0;
+        }
+        
+        .schema-toggle:hover {
+            color: #ba8f72;
+        }
+        
+        /* Highlighting styles - granular highlighting system */
+        .highlight-table {
+            background: rgba(186, 143, 114, 0.15) !important;
+            border: 2px solid #ba8f72 !important;
+            box-shadow: 0 0 6px rgba(186, 143, 114, 0.2) !important;
+        }
+        
+        .highlight-rows {
+            background: rgba(186, 143, 114, 0.20) !important;
+            border: 2px solid #ba8f72 !important;
+            box-shadow: 0 0 8px rgba(186, 143, 114, 0.25) !important;
+        }
+        
+        .highlight-cells {
+            background: rgba(186, 143, 114, 0.25) !important;
+            border: 2px solid #ba8f72 !important;
+            box-shadow: 0 0 10px rgba(186, 143, 114, 0.3) !important;
+        }
+        
+        .highlight-column {
+            background: rgba(186, 143, 114, 0.35) !important;
+            color: #ba8f72 !important;
+            font-weight: 600 !important;
+            padding: 2px 4px !important;
+            border-radius: 2px !important;
+        }
+        
+        .highlight-row {
+            background: rgba(186, 143, 114, 0.2) !important;
+        }
+        
+        .highlight-cell {
+            background: rgba(186, 143, 114, 0.4) !important;
+            color: #ba8f72 !important;
+            font-weight: 600 !important;
+            border: 1px solid #ba8f72 !important;
+        }
+        
+        .highlight-fade {
+            transition: all 0.2s ease;
+        }
+    </style>
+</head>
+<body>
+    <div style="padding: 12px; max-width: 1400px; margin: 0 auto;">
+        <!-- Tables -->
+        <div id="tables-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            {% for table_name, table_info in schema_info.items() %}
+            <div id="table-container-{{ table_name }}" class="highlight-fade" style="border: 1px solid #3a3d47;">
+                <div style="padding: 8px; background: #1e2025; border-bottom: 1px solid #3a3d47;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span id="table-name-{{ table_name }}" class="mono highlight-fade" style="color: #ba8f72; font-weight: 600;">{{ table_name }}</span>
+                        <button onclick="toggleSchema('{{ table_name }}')" class="schema-toggle" id="toggle-{{ table_name }}">schema</button>
+                    </div>
+                    <div id="schema-{{ table_name }}" style="display: none; margin-top: 8px; font-size: 11px;">
+                        {% for column in table_info.columns %}
+                        <div style="margin-bottom: 2px;">
+                            <span id="column-{{ table_name }}-{{ column.name }}" class="mono highlight-fade">{{ column.name }}</span>
+                            <span style="color: #7a7f87;">{{ column.type }}</span>
+                            {% if column.primary_key %}<span style="color: #ba8f72;">PK</span>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div id="table-preview-{{ table_name }}" 
+                     hx-get="/api/table-data/{{ table_name }}?limit=5"
+                     hx-trigger="load"
+                     hx-swap="innerHTML"
+                     style="min-height: 60px;">
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Query -->
+        <div style="margin-bottom: 12px;">
+            <textarea id="query-input" 
+                      name="query" 
+                      class="query-editor mono"
+                      placeholder="SELECT * FROM customers"
+                      style="padding: 8px; margin-bottom: 8px;"
+                      hx-post="/api/analyze-query"
+                      hx-target="#tables-container"
+                      hx-trigger="keyup changed delay:300ms"
+                      hx-swap="innerHTML"></textarea>
+            
+            <form hx-post="/api/execute-query" 
+                  hx-target="#results-section"
+                  hx-swap="innerHTML"
+                  hx-trigger="submit">
+                
+                <input type="hidden" id="hidden-query" name="query" value="">
+                
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button type="submit" style="padding: 6px 12px;">Submit</button>
+                    <span class="htmx-indicator" style="color: #ba8f72;">●</span>
+                    <button type="button" onclick="insertSample('SELECT name, email FROM customers WHERE id > 5')" style="background: none; color: #b2b7bb; text-decoration: underline; padding: 4px 8px; font-size: 11px;">sample</button>
+                    <button type="button" onclick="insertSample('SELECT c.name, o.total FROM customers c JOIN orders o ON c.id = o.customer_id')" style="background: none; color: #b2b7bb; text-decoration: underline; padding: 4px 8px; font-size: 11px;">join</button>
+                    <button type="button" onclick="clearQuery()" style="background: none; color: #b2b7bb; text-decoration: underline; padding: 4px 8px; font-size: 11px;">clear</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Results -->
+        <div id="results-section"></div>
+    </div>
+
+    <script>
+        function toggleSchema(tableName) {
+            const schemaDiv = document.getElementById(`schema-${tableName}`);
+            const toggle = document.getElementById(`toggle-${tableName}`);
+            
+            if (schemaDiv.style.display === 'none') {
+                schemaDiv.style.display = 'block';
+                toggle.textContent = 'hide';
+            } else {
+                schemaDiv.style.display = 'none';
+                toggle.textContent = 'schema';
+            }
+        }
+
+        function insertSample(query) {
+            document.getElementById('query-input').value = query;
+            syncQuery();
+            htmx.trigger('#query-input', 'keyup');
+        }
+
+        function clearQuery() {
+            document.getElementById('query-input').value = '';
+            document.getElementById('hidden-query').value = '';
+            document.getElementById('results-section').innerHTML = '';
+            // Trigger analysis to reset highlighting
+            htmx.trigger('#query-input', 'keyup');
+        }
+
+        function syncQuery() {
+            const query = document.getElementById('query-input').value;
+            document.getElementById('hidden-query').value = query;
+        }
+
+        // Auto-resize textarea and sync query
+        document.addEventListener('DOMContentLoaded', function() {
+            const queryInput = document.getElementById('query-input');
+            queryInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = Math.max(80, this.scrollHeight) + 'px';
+                syncQuery();
+            });
+            
+            // Sync on form submit
+            document.querySelector('form').addEventListener('submit', syncQuery);
+        });
+    </script>
+</body>
+</html>

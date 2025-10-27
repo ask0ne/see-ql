@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.8"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'dark': '#272932',
+                        'dark-lighter': '#323641',
+                        'dark-input': '#1e2025',
+                        'text': '#b2b7bb',
+                        'text-dim': '#7a7f87',
+                        'accent': '#ba8f72',
+                        'accent-light': '#c49984',
+                        'border': '#3a3d47'
+                    },
+                    fontFamily: {
+                        'mono': ['SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', 'Consolas', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .highlight-table { 
+            background-color: rgba(186, 143, 114, 0.2);
+            border: 2px solid #ba8f72;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .highlight-column { 
+            background-color: rgba(186, 143, 114, 0.3);
+            color: #ba8f72;
+            font-weight: 600;
+            padding: 0 4px;
+            border-radius: 4px;
+        }
+        .highlight-row { 
+            background-color: rgba(186, 143, 114, 0.15);
+            border-left: 4px solid #ba8f72;
+        }
+        .highlight-cell { 
+            background-color: rgba(186, 143, 114, 0.4);
+            color: #ba8f72;
+            font-weight: 700;
+            border: 2px solid #ba8f72;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-dark text-text font-sans text-sm overflow-x-hidden">
+    
+    <!-- Top Data Section -->
+    <div class="p-4 pb-32">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+            {% for table_name, table_info in schema_info.items() %}
+            <div id="table-container-{{ table_name }}" class="border border-border rounded transition-all duration-200">
+                <div class="bg-dark-input p-3 border-b border-border">
+                    <div class="flex justify-between items-center">
+                        <h3 id="table-name-{{ table_name }}" class="font-mono text-accent font-semibold">{{ table_name }}</h3>
+                        <button onclick="toggleSchema('{{ table_name }}')" 
+                                id="toggle-{{ table_name }}" 
+                                class="text-xs text-text hover:text-accent underline">
+                            schema
+                        </button>
+                    </div>
+                    <div id="schema-{{ table_name }}" class="hidden mt-2 text-xs space-y-1">
+                        {% for column in table_info.columns %}
+                        <div class="flex items-center gap-2">
+                            <span id="column-{{ table_name }}-{{ column.name }}" class="font-mono transition-all duration-200">{{ column.name }}</span>
+                            <span class="text-text-dim">{{ column.type }}</span>
+                            {% if column.primary_key %}<span class="text-accent text-xs">PK</span>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div id="table-data-{{ table_name }}" 
+                     hx-get="/api/table-data/{{ table_name }}?limit=10"
+                     hx-trigger="load"
+                     hx-swap="innerHTML"
+                     class="min-h-[200px]">
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Sticky Query Box at Bottom -->
+    <div class="fixed bottom-0 left-0 right-0 bg-dark border-t border-border p-4 shadow-lg">
+        <div class="max-w-6xl mx-auto">
+            <!-- Query Explanation -->
+            <div id="query-explanation" class="text-xs text-text-dim mb-2 min-h-[1rem]">
+                Type a SQL query to see live highlighting
+            </div>
+            
+            <!-- Query Input -->
+            <div class="flex gap-3 items-end">
+                <div class="flex-1">
+                    <textarea 
+                        id="query-input" 
+                        placeholder="SELECT * FROM customers WHERE id = 1"
+                        class="w-full bg-dark-input border border-border text-text font-mono text-sm p-3 rounded resize-none focus:border-accent focus:outline-none transition-colors"
+                        rows="2"></textarea>
+                </div>
+                <div class="flex gap-2">
+                    <button 
+                        onclick="executeQuery()"
+                        class="bg-accent hover:bg-accent-light text-dark px-4 py-2 rounded font-medium transition-colors">
+                        Submit
+                    </button>
+                    <button 
+                        onclick="insertSample('SELECT name, email FROM customers WHERE id = 5')"
+                        class="text-text hover:text-accent text-xs px-2 py-2 underline">
+                        sample
+                    </button>
+                    <button 
+                        onclick="clearQuery()"
+                        class="text-text hover:text-accent text-xs px-2 py-2 underline">
+                        clear
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    <div id="results-section" class="fixed bottom-0 left-0 right-0 pointer-events-none">
+        <div class="max-w-6xl mx-auto p-4" style="padding-bottom: 120px;">
+            <!-- Results will append here chronologically -->
+        </div>
+    </div>
+
+    <script>
+        let highlighting = null;
+        let resultCount = 0;
+
+        // Auto-resize textarea
+        document.getElementById('query-input').addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(Math.max(this.scrollHeight, 40), 120) + 'px';
+            analyzeQuery();
+        });
+
+        // Live query analysis
+        let analyzeTimeout;
+        function analyzeQuery() {
+            clearTimeout(analyzeTimeout);
+            analyzeTimeout = setTimeout(() => {
+                const query = document.getElementById('query-input').value;
+                
+                fetch('/api/analyze-query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ query: query })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        updateHighlighting(data.highlighting);
+                        updateExplanation(data.highlighting.explanation);
+                    }
+                })
+                .catch(console.error);
+            }, 300);
+        }
+
+        // Update highlighting based on JSON response
+        function updateHighlighting(highlightData) {
+            // Clear all existing highlights
+            clearHighlights();
+            
+            const { tables, columns, where_conditions, highlight_type, matching_rows } = highlightData;
+            
+            tables.forEach(tableName => {
+                const tableContainer = document.getElementById(`table-container-${tableName}`);
+                const tableNameEl = document.getElementById(`table-name-${tableName}`);
+                
+                if (highlight_type === 'table') {
+                    tableContainer?.classList.add('highlight-table');
+                    tableNameEl?.classList.add('highlight-table');
+                }
+                
+                // Column highlighting
+                if (columns[tableName] && (highlight_type === 'column' || highlight_type === 'cell')) {
+                    columns[tableName].forEach(colName => {
+                        const colEl = document.getElementById(`column-${tableName}-${colName}`);
+                        const headerEl = document.querySelector(`#table-data-${tableName} th[data-column="${colName}"]`);
+                        colEl?.classList.add('highlight-column');
+                        headerEl?.classList.add('highlight-column');
+                    });
+                }
+                
+                // Row highlighting
+                if (matching_rows && matching_rows[tableName] && (highlight_type === 'row' || highlight_type === 'cell')) {
+                    matching_rows[tableName].forEach(rowIndex => {
+                        const rowEl = document.querySelector(`#table-data-${tableName} tr[data-row="${rowIndex}"]`);
+                        if (highlight_type === 'row') {
+                            rowEl?.classList.add('highlight-row');
+                        } else if (highlight_type === 'cell' && columns[tableName]) {
+                            // Highlight specific cells
+                            columns[tableName].forEach(colName => {
+                                const cellEl = rowEl?.querySelector(`td[data-column="${colName}"]`);
+                                cellEl?.classList.add('highlight-cell');
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        function clearHighlights() {
+            document.querySelectorAll('.highlight-table, .highlight-column, .highlight-row, .highlight-cell')
+                .forEach(el => {
+                    el.classList.remove('highlight-table', 'highlight-column', 'highlight-row', 'highlight-cell');
+                });
+        }
+
+        function updateExplanation(explanation) {
+            document.getElementById('query-explanation').textContent = explanation;
+        }
+
+        // Execute query and add result chronologically
+        function executeQuery() {
+            const query = document.getElementById('query-input').value.trim();
+            if (!query) return;
+            
+            resultCount++;
+            const resultId = `result-${resultCount}`;
+            
+            // Create result container
+            const resultDiv = document.createElement('div');
+            resultDiv.id = resultId;
+            resultDiv.className = 'bg-dark-input border border-border rounded p-4 mb-4 pointer-events-auto';
+            resultDiv.innerHTML = `
+                <div class="flex justify-between items-center mb-2">
+                    <span class="font-mono text-xs text-text-dim">Query ${resultCount}</span>
+                    <span class="text-xs text-accent">executing...</span>
+                </div>
+                <pre class="font-mono text-xs text-text-dim mb-3 whitespace-pre-wrap">${query}</pre>
+                <div class="loading">Processing...</div>
+            `;
+            
+            document.getElementById('results-section').querySelector('div').appendChild(resultDiv);
+            
+            // Execute query
+            fetch('/api/execute-query', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ query: query })
+            })
+            .then(response => response.json())
+            .then(data => {
+                const resultContainer = resultDiv.querySelector('.loading');
+                if (data.success && data.execution && data.execution.data) {
+                    resultContainer.innerHTML = createResultTable(data.execution.data);
+                } else {
+                    resultContainer.innerHTML = `<div class="text-red-400">Error: ${data.error || 'Unknown error'}</div>`;
+                }
+            })
+            .catch(error => {
+                const resultContainer = resultDiv.querySelector('.loading');
+                resultContainer.innerHTML = `<div class="text-red-400">Error: ${error.message}</div>`;
+            });
+        }
+
+        function createResultTable(data) {
+            if (!data || data.length === 0) return '<div class="text-text-dim">No results</div>';
+            
+            const columns = Object.keys(data[0]);
+            let html = '<table class="w-full text-xs border-collapse">';
+            
+            // Headers
+            html += '<thead><tr>';
+            columns.forEach(col => {
+                html += `<th class="bg-dark border border-border p-2 text-accent font-semibold text-left">${col}</th>`;
+            });
+            html += '</tr></thead>';
+            
+            // Rows
+            html += '<tbody>';
+            data.forEach(row => {
+                html += '<tr class="hover:bg-dark-lighter">';
+                columns.forEach(col => {
+                    const value = row[col] !== null ? row[col] : '<span class="text-text-dim">NULL</span>';
+                    html += `<td class="border border-border p-2 font-mono">${value}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            
+            html += `<div class="text-xs text-text-dim mt-2">${data.length} rows returned</div>`;
+            return html;
+        }
+
+        // Utility functions
+        function toggleSchema(tableName) {
+            const schemaDiv = document.getElementById(`schema-${tableName}`);
+            const toggle = document.getElementById(`toggle-${tableName}`);
+            
+            if (schemaDiv.classList.contains('hidden')) {
+                schemaDiv.classList.remove('hidden');
+                toggle.textContent = 'hide';
+            } else {
+                schemaDiv.classList.add('hidden');
+                toggle.textContent = 'schema';
+            }
+        }
+
+        function insertSample(query) {
+            document.getElementById('query-input').value = query;
+            analyzeQuery();
+        }
+
+        function clearQuery() {
+            document.getElementById('query-input').value = '';
+            clearHighlights();
+            updateExplanation('Type a SQL query to see live highlighting');
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', analyzeQuery);
+    </script>
+</body>
+</html>

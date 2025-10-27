@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL Visualizer</title>
+    <script src="https://unpkg.com/htmx.org@1.9.8"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: #272932;
+            color: #b2b7bb;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 13px;
+            line-height: 1.4;
+            padding-bottom: 120px;
+        }
+        
+        .mono {
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, monospace;
+        }
+
+        /* Highlighting classes */
+        .highlight-table { 
+            background-color: rgba(186, 143, 114, 0.2) !important;
+            border: 2px solid #ba8f72 !important;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .highlight-column { 
+            background-color: rgba(186, 143, 114, 0.3) !important;
+            color: #ba8f72 !important;
+            font-weight: 600 !important;
+        }
+        .highlight-row { 
+            background-color: rgba(186, 143, 114, 0.15) !important;
+            border-left: 4px solid #ba8f72 !important;
+        }
+        .highlight-cell { 
+            background-color: rgba(186, 143, 114, 0.4) !important;
+            color: #ba8f72 !important;
+            font-weight: 700 !important;
+            border: 2px solid #ba8f72 !important;
+        }
+
+        /* Layout */
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .tables-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        
+        .table-card {
+            border: 1px solid #3a3d47;
+            background: #323641;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        
+        .table-header {
+            padding: 12px 16px;
+            background: #1e2025;
+            border-bottom: 1px solid #3a3d47;
+            border-radius: 8px 8px 0 0;
+        }
+        
+        .table-name {
+            color: #ba8f72;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .schema-toggle {
+            background: none;
+            border: none;
+            color: #7a7f87;
+            font-size: 11px;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        
+        .schema-toggle:hover { color: #ba8f72; }
+        
+        .schema-details {
+            padding: 8px 16px;
+            font-size: 11px;
+            border-bottom: 1px solid #3a3d47;
+        }
+        
+        .column-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        
+        .column-name {
+            color: #b2b7bb;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .column-type { color: #7a7f87; }
+        .primary-key { color: #ba8f72; font-size: 9px; }
+        
+        .table-data {
+            padding: 16px;
+            min-height: 120px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+        
+        th, td {
+            padding: 4px 8px;
+            text-align: left;
+            border: 1px solid #3a3d47;
+            transition: all 0.2s;
+        }
+        
+        th {
+            background: #1e2025;
+            color: #ba8f72;
+            font-weight: 600;
+        }
+        
+        tr:hover td { background: #2a2d35; }
+        
+        /* Fixed query box */
+        .query-box {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #272932;
+            border-top: 1px solid #3a3d47;
+            padding: 16px;
+            box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        .query-container { max-width: 1200px; margin: 0 auto; }
+        
+        .query-explanation {
+            font-size: 11px;
+            color: #7a7f87;
+            margin-bottom: 8px;
+            min-height: 16px;
+        }
+        
+        .query-input-row {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+        
+        .query-input {
+            flex: 1;
+            background: #1e2025;
+            border: 1px solid #3a3d47;
+            color: #b2b7bb;
+            padding: 8px 12px;
+            font-size: 13px;
+            resize: vertical;
+            min-height: 40px;
+            border-radius: 4px;
+            outline: none;
+        }
+        
+        .query-input:focus { border-color: #ba8f72; }
+        
+        .btn {
+            background: #ba8f72;
+            color: #272932;
+            border: none;
+            padding: 8px 16px;
+            cursor: pointer;
+            font-weight: 500;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        
+        .btn:hover { background: #c49984; }
+        
+        .btn-small {
+            font-size: 11px;
+            padding: 8px 12px;
+            background: transparent;
+            color: #7a7f87;
+            text-decoration: underline;
+        }
+        
+        .btn-small:hover {
+            color: #ba8f72;
+            background: transparent;
+        }
+        
+        /* Results */
+        .results {
+            position: fixed;
+            bottom: 120px;
+            left: 0;
+            right: 0;
+            max-height: 300px;
+            overflow-y: auto;
+            pointer-events: none;
+        }
+        
+        .results-container { max-width: 1200px; margin: 0 auto; padding: 16px; }
+        
+        .result-item {
+            background: #1e2025;
+            border: 1px solid #3a3d47;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            pointer-events: auto;
+        }
+        
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .result-number { font-size: 11px; color: #7a7f87; }
+        .result-status { font-size: 11px; color: #ba8f72; }
+        
+        .result-query {
+            background: #272932;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            color: #7a7f87;
+            margin-bottom: 12px;
+            white-space: pre-wrap;
+        }
+        
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    
+    <div class="container">
+        <div class="tables-grid">
+            {% for table_name, table_info in schema_info.items() %}
+            <div id="table-container-{{ table_name }}" class="table-card">
+                <div class="table-header">
+                    <div style="display: flex; justify-between; align-items: center;">
+                        <h3 id="table-name-{{ table_name }}" class="table-name mono">{{ table_name }}</h3>
+                        <button onclick="toggleSchema('{{ table_name }}')" 
+                                id="toggle-{{ table_name }}" 
+                                class="schema-toggle">
+                            schema
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="schema-{{ table_name }}" class="schema-details hidden">
+                    {% for column in table_info.columns %}
+                    <div class="column-item">
+                        <span id="column-{{ table_name }}-{{ column.name }}" class="column-name mono">{{ column.name }}</span>
+                        <span class="column-type">{{ column.type }}</span>
+                        {% if column.primary_key %}<span class="primary-key">PK</span>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div id="table-data-{{ table_name }}" 
+                     class="table-data"
+                     hx-get="/api/table-data/{{ table_name }}?limit=10"
+                     hx-trigger="load"
+                     hx-swap="innerHTML">
+                    Loading...
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Fixed Query Box -->
+    <div class="query-box">
+        <div class="query-container">
+            <div id="query-explanation" class="query-explanation">
+                Type a SQL query to see live highlighting
+            </div>
+            
+            <div class="query-input-row">
+                <textarea 
+                    id="query-input" 
+                    placeholder="SELECT * FROM customers WHERE id = 1"
+                    class="query-input mono"
+                    rows="2"></textarea>
+                
+                <button onclick="executeQuery()" class="btn">Submit</button>
+                <button onclick="insertSample('SELECT name, email FROM customers WHERE id = 5')" class="btn-small">sample</button>
+                <button onclick="clearQuery()" class="btn-small">clear</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Area -->
+    <div id="results-area" class="results">
+        <div class="results-container">
+            <!-- Results will append here -->
+        </div>
+    </div>
+
+    <script>
+        let resultCount = 0;
+
+        // Auto-resize textarea
+        document.getElementById('query-input').addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(Math.max(this.scrollHeight, 40), 120) + 'px';
+            analyzeQuery();
+        });
+
+        // Live query analysis
+        let analyzeTimeout;
+        function analyzeQuery() {
+            clearTimeout(analyzeTimeout);
+            analyzeTimeout = setTimeout(() => {
+                const query = document.getElementById('query-input').value;
+                
+                if (!query.trim()) {
+                    clearHighlights();
+                    updateExplanation('Type a SQL query to see live highlighting');
+                    return;
+                }
+                
+                fetch('/api/analyze-query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ query: query })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        updateHighlighting(data.highlighting);
+                        updateExplanation(data.highlighting.explanation || 'Query analyzed');
+                    }
+                })
+                .catch(console.error);
+            }, 300);
+        }
+
+        function updateHighlighting(highlightData) {
+            clearHighlights();
+            
+            const { tables, columns, where_conditions, highlight_type, matching_rows } = highlightData;
+            
+            // Table highlighting
+            tables.forEach(tableName => {
+                const tableContainer = document.getElementById(`table-container-${tableName}`);
+                const tableNameEl = document.getElementById(`table-name-${tableName}`);
+                
+                if (highlight_type === 'table') {
+                    tableContainer?.classList.add('highlight-table');
+                    tableNameEl?.classList.add('highlight-table');
+                }
+                
+                // Column highlighting
+                if (columns[tableName] && (highlight_type === 'column' || highlight_type === 'cell')) {
+                    columns[tableName].forEach(colName => {
+                        const colEl = document.getElementById(`column-${tableName}-${colName}`);
+                        const headerEl = document.querySelector(`#table-data-${tableName} th[data-column="${colName}"]`);
+                        colEl?.classList.add('highlight-column');
+                        headerEl?.classList.add('highlight-column');
+                    });
+                }
+                
+                // Row highlighting
+                if (matching_rows && matching_rows[tableName] && (highlight_type === 'row' || highlight_type === 'cell')) {
+                    matching_rows[tableName].forEach(rowIndex => {
+                        const rowEl = document.querySelector(`#table-data-${tableName} tr[data-row="${rowIndex}"]`);
+                        if (highlight_type === 'row') {
+                            rowEl?.classList.add('highlight-row');
+                        } else if (highlight_type === 'cell' && columns[tableName]) {
+                            columns[tableName].forEach(colName => {
+                                const cellEl = rowEl?.querySelector(`td[data-column="${colName}"]`);
+                                cellEl?.classList.add('highlight-cell');
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        function clearHighlights() {
+            document.querySelectorAll('.highlight-table, .highlight-column, .highlight-row, .highlight-cell')
+                .forEach(el => {
+                    el.classList.remove('highlight-table', 'highlight-column', 'highlight-row', 'highlight-cell');
+                });
+        }
+
+        function updateExplanation(explanation) {
+            document.getElementById('query-explanation').textContent = explanation;
+        }
+
+        function executeQuery() {
+            const query = document.getElementById('query-input').value.trim();
+            if (!query) return;
+            
+            resultCount++;
+            const resultId = `result-${resultCount}`;
+            
+            const resultDiv = document.createElement('div');
+            resultDiv.id = resultId;
+            resultDiv.className = 'result-item';
+            resultDiv.innerHTML = `
+                <div class="result-header">
+                    <span class="result-number mono">Query ${resultCount}</span>
+                    <span class="result-status">executing...</span>
+                </div>
+                <pre class="result-query mono">${query}</pre>
+                <div class="result-content">Processing...</div>
+            `;
+            
+            document.querySelector('.results-container').appendChild(resultDiv);
+            
+            fetch('/api/execute-query', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ query: query })
+            })
+            .then(response => response.json())
+            .then(data => {
+                const resultContent = resultDiv.querySelector('.result-content');
+                const statusEl = resultDiv.querySelector('.result-status');
+                
+                if (data.success && data.execution && data.execution.data) {
+                    statusEl.textContent = 'completed';
+                    resultContent.innerHTML = createResultTable(data.execution.data);
+                } else {
+                    statusEl.textContent = 'error';
+                    statusEl.style.color = '#e74c3c';
+                    resultContent.innerHTML = `<div style="color: #e74c3c;">Error: ${data.error || 'Unknown error'}</div>`;
+                }
+            })
+            .catch(error => {
+                const resultContent = resultDiv.querySelector('.result-content');
+                const statusEl = resultDiv.querySelector('.result-status');
+                statusEl.textContent = 'error';
+                statusEl.style.color = '#e74c3c';
+                resultContent.innerHTML = `<div style="color: #e74c3c;">Error: ${error.message}</div>`;
+            });
+        }
+
+        function createResultTable(data) {
+            if (!data || data.length === 0) return '<div style="color: #7a7f87;">No results</div>';
+            
+            const columns = Object.keys(data[0]);
+            let html = '<table style="width: 100%; font-size: 11px; border-collapse: collapse;">';
+            
+            html += '<thead><tr>';
+            columns.forEach(col => {
+                html += `<th style="background: #1e2025; color: #ba8f72; padding: 6px; border: 1px solid #3a3d47;">${col}</th>`;
+            });
+            html += '</tr></thead>';
+            
+            html += '<tbody>';
+            data.forEach(row => {
+                html += '<tr>';
+                columns.forEach(col => {
+                    const value = row[col] !== null ? row[col] : '<span style="color: #7a7f87;">NULL</span>';
+                    html += `<td style="padding: 6px; border: 1px solid #3a3d47;" class="mono">${value}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            
+            html += `<div style="font-size: 11px; color: #7a7f87; margin-top: 8px;">${data.length} rows returned</div>`;
+            return html;
+        }
+
+        function toggleSchema(tableName) {
+            const schemaDiv = document.getElementById(`schema-${tableName}`);
+            const toggle = document.getElementById(`toggle-${tableName}`);
+            
+            if (schemaDiv.classList.contains('hidden')) {
+                schemaDiv.classList.remove('hidden');
+                toggle.textContent = 'hide';
+            } else {
+                schemaDiv.classList.add('hidden');
+                toggle.textContent = 'schema';
+            }
+        }
+
+        function insertSample(query) {
+            document.getElementById('query-input').value = query;
+            analyzeQuery();
+        }
+
+        function clearQuery() {
+            document.getElementById('query-input').value = '';
+            clearHighlights();
+            updateExplanation('Type a SQL query to see live highlighting');
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', analyzeQuery);
+    </script>
+</body>
+</html>
