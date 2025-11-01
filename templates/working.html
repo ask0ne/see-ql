@@ -1,10 +1,22 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SQL Visualizer</title>
-    <script src="https://unpkg.com/htmx.org@1.9.8"></script>
+{% extends "app.html" %}
+
+{% block title %}SeeQL - Working Interface{% endblock %}
+
+{% block content %}
+<!-- Working interface content will be added here -->
+<div class="text-center py-12">
+    <h2 class="text-2xl font-semibold text-text-primary mb-4">Working Interface</h2>
+    <p class="text-text-muted">This template is being migrated to use the new modular design system.</p>
+    <div class="mt-6">
+        <a href="/" class="inline-flex items-center px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors">
+            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+            </svg>
+            Back to Main Interface
+        </a>
+    </div>
+</div>
+{% endblock %}
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
@@ -498,8 +510,3 @@
             updateExplanation('Type a SQL query to see live highlighting');
         }
 
-        // Initialize
-        document.addEventListener('DOMContentLoaded', analyzeQuery);
-    </script>
-</body>
-</html>

@@ -1,264 +1,159 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SQL</title>
-    <script src="https://unpkg.com/htmx.org@1.9.8"></script>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        
-        body {
-            background: #272932;
-            color: #b2b7bb;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            font-size: 13px;
-            line-height: 1.4;
-        }
-        
-        .mono {
-            font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, monospace;
-        }
-        
-        .query-editor {
-            width: 100%;
-            min-height: 80px;
-            background: #1e2025;
-            color: #b2b7bb;
-            border: 1px solid #3a3d47;
-            resize: vertical;
-            font-size: 13px;
-            line-height: 1.4;
-            outline: none;
-        }
-        
-        .query-editor:focus {
-            border-color: #ba8f72;
-        }
-        
-        button {
-            background: #ba8f72;
-            color: #272932;
-            border: none;
-            cursor: pointer;
-            font-weight: 500;
-        }
-        
-        button:hover {
-            background: #c49984;
-        }
-        
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        
-        th, td {
-            text-align: left;
-            border: 1px solid #3a3d47;
-            font-size: 12px;
-        }
-        
-        th {
-            background: #1e2025;
-            color: #ba8f72;
-            font-weight: 600;
-        }
-        
-        tr:nth-child(even) {
-            background: #2a2d38;
-        }
-        
-        tr:hover {
-            background: #323641;
-        }
-        
-        .htmx-indicator { display: none; }
-        .htmx-request .htmx-indicator { display: inline; }
-        
-        .error {
-            background: #3d2323;
-            color: #ff9999;
-            border: 1px solid #5a2d2d;
-        }
-        
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        
-        ::-webkit-scrollbar-track {
-            background: #1e2025;
-        }
-        
-        ::-webkit-scrollbar-thumb {
-            background: #ba8f72;
-        }
-        
-        .schema-toggle {
-            background: none;
-            color: #b2b7bb;
-            text-decoration: underline;
-            font-size: 11px;
-            padding: 0;
-        }
-        
-        .schema-toggle:hover {
-            color: #ba8f72;
-        }
-        
-        /* Highlighting styles - granular highlighting system */
-        .highlight-table {
-            background: rgba(186, 143, 114, 0.15) !important;
-            border: 2px solid #ba8f72 !important;
-            box-shadow: 0 0 6px rgba(186, 143, 114, 0.2) !important;
-        }
-        
-        .highlight-rows {
-            background: rgba(186, 143, 114, 0.20) !important;
-            border: 2px solid #ba8f72 !important;
-            box-shadow: 0 0 8px rgba(186, 143, 114, 0.25) !important;
-        }
-        
-        .highlight-cells {
-            background: rgba(186, 143, 114, 0.25) !important;
-            border: 2px solid #ba8f72 !important;
-            box-shadow: 0 0 10px rgba(186, 143, 114, 0.3) !important;
-        }
-        
-        .highlight-column {
-            background: rgba(186, 143, 114, 0.35) !important;
-            color: #ba8f72 !important;
-            font-weight: 600 !important;
-            padding: 2px 4px !important;
-            border-radius: 2px !important;
-        }
-        
-        .highlight-row {
-            background: rgba(186, 143, 114, 0.2) !important;
-        }
-        
-        .highlight-cell {
-            background: rgba(186, 143, 114, 0.4) !important;
-            color: #ba8f72 !important;
-            font-weight: 600 !important;
-            border: 1px solid #ba8f72 !important;
-        }
-        
-        .highlight-fade {
-            transition: all 0.2s ease;
-        }
-    </style>
-</head>
-<body>
-    <div style="padding: 12px; max-width: 1400px; margin: 0 auto;">
-        <!-- Tables -->
-        <div id="tables-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 12px;">
-            {% for table_name, table_info in schema_info.items() %}
-            <div id="table-container-{{ table_name }}" class="highlight-fade" style="border: 1px solid #3a3d47;">
-                <div style="padding: 8px; background: #1e2025; border-bottom: 1px solid #3a3d47;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span id="table-name-{{ table_name }}" class="mono highlight-fade" style="color: #ba8f72; font-weight: 600;">{{ table_name }}</span>
-                        <button onclick="toggleSchema('{{ table_name }}')" class="schema-toggle" id="toggle-{{ table_name }}">schema</button>
-                    </div>
-                    <div id="schema-{{ table_name }}" style="display: none; margin-top: 8px; font-size: 11px;">
-                        {% for column in table_info.columns %}
-                        <div style="margin-bottom: 2px;">
-                            <span id="column-{{ table_name }}-{{ column.name }}" class="mono highlight-fade">{{ column.name }}</span>
-                            <span style="color: #7a7f87;">{{ column.type }}</span>
-                            {% if column.primary_key %}<span style="color: #ba8f72;">PK</span>{% endif %}
+{% extends "app.html" %}
+
+{% block title %}SeeQL - Database Explorer{% endblock %}
+
+{% block content %}
+<div class="flex flex-col h-screen overflow-hidden">
+    <!-- First Row: All Tables with Data Visualization -->
+    <div class="flex-1 bg-dark-800 p-4 overflow-hidden">
+        <div class="h-full flex flex-col">
+            <div class="flex-shrink-0 mb-4">
+                <h2 class="text-xl font-semibold text-text-primary flex items-center">
+                    <svg class="w-6 h-6 mr-2 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                    </svg>
+                    Database Tables
+                    <span class="ml-2 text-sm text-text-muted bg-dark-700 px-2 py-1 rounded">Click headers for schema</span>
+                </h2>
+            </div>
+            
+            <!-- Tables Grid - Scrollable -->
+            <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 overflow-auto custom-scrollbar tables-grid" id="tables-container">
+                {% for table_name, table_info in schema_info.items() %}
+                <div id="table-card-{{ table_name }}" class="bg-dark-900 border border-border-color rounded-lg flex flex-col">
+                    <!-- Table Header (Clickable) -->
+                    <div class="flex-shrink-0 bg-dark-850 border-b border-border-color p-3 cursor-pointer hover:bg-dark-700 transition-colors" onclick="toggleTableSchema('{{ table_name }}')">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-2 h-2 bg-primary-500 rounded-full"></div>
+                                <h3 class="font-mono text-lg font-semibold text-primary-500">{{ table_name }}</h3>
+                                <span class="text-xs text-text-muted bg-dark-700 px-2 py-1 rounded">{{ table_info.columns|length }} cols</span>
+                            </div>
+                            <svg id="toggle-icon-{{ table_name }}" class="w-4 h-4 text-text-muted transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
                         </div>
-                        {% endfor %}
+                    </div>
+                    
+                    <!-- Schema Details (Collapsible) -->
+                    <div id="schema-{{ table_name }}" class="hidden border-b border-border-color bg-dark-950/50 p-3">
+                        <div class="space-y-1 max-h-32 overflow-y-auto">
+                            {% for column in table_info.columns %}
+                            <div class="flex items-center justify-between py-1 px-2 rounded text-xs">
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-1 h-1 bg-text-muted rounded-full"></div>
+                                    <span class="font-mono text-text-primary">{{ column.name }}</span>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    <span class="text-text-muted bg-dark-700 px-1 py-0.5 rounded">{{ column.type }}</span>
+                                    {% if column.primary_key %}
+                                    <span class="text-primary-500 bg-primary-500/10 px-1 py-0.5 rounded font-medium">PK</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <!-- Table Data (Scrollable) -->
+                    <div class="flex-1 overflow-auto" id="table-data-{{ table_name }}">
+                        <div class="p-3 flex items-center justify-center h-32 text-text-muted">
+                            <div class="text-center">
+                                <div class="animate-spin rounded-full h-6 w-6 border-2 border-primary-500 border-t-transparent mx-auto mb-2"></div>
+                                <span class="text-sm">Loading data...</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div id="table-preview-{{ table_name }}" 
-                     hx-get="/api/table-data/{{ table_name }}?limit=5"
-                     hx-trigger="load"
-                     hx-swap="innerHTML"
-                     style="min-height: 60px;">
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Second Row: Query Input -->
+    <div class="flex-shrink-0 bg-dark-900 border-t border-border-color p-4">
+        <div class="max-w-full">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-semibold text-text-primary flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    SQL Query Editor
+                </h3>
+                <div class="flex items-center space-x-2">
+                    <button id="format-query" class="px-3 py-1.5 text-sm text-text-muted hover:text-primary-500 transition-colors">Format</button>
+                    <div class="w-px h-4 bg-border-color"></div>
+                    <button onclick="insertSample('SELECT customer_id, first_name, email FROM customers WHERE customer_id > 5')" class="px-3 py-1.5 text-sm text-text-muted hover:text-primary-500 transition-colors">Sample Query</button>
+                    <button onclick="insertSample('SELECT * FROM customers WHERE city = \'New York\'')" class="px-3 py-1.5 text-sm text-text-muted hover:text-primary-500 transition-colors">WHERE Sample</button>
+                    <button onclick="clearQuery()" class="px-3 py-1.5 text-sm text-red-400 hover:text-red-300 transition-colors">Clear</button>
                 </div>
             </div>
-            {% endfor %}
-        </div>
-
-        <!-- Query -->
-        <div style="margin-bottom: 12px;">
-            <textarea id="query-input" 
-                      name="query" 
-                      class="query-editor mono"
-                      placeholder="SELECT * FROM customers"
-                      style="padding: 8px; margin-bottom: 8px;"
-                      hx-post="/api/analyze-query"
-                      hx-target="#tables-container"
-                      hx-trigger="keyup changed delay:300ms"
-                      hx-swap="innerHTML"></textarea>
             
-            <form hx-post="/api/execute-query" 
-                  hx-target="#results-section"
-                  hx-swap="innerHTML"
-                  hx-trigger="submit">
-                
-                <input type="hidden" id="hidden-query" name="query" value="">
-                
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <button type="submit" style="padding: 6px 12px;">Submit</button>
-                    <span class="htmx-indicator" style="color: #ba8f72;">●</span>
-                    <button type="button" onclick="insertSample('SELECT name, email FROM customers WHERE id > 5')" style="background: none; color: #b2b7bb; text-decoration: underline; padding: 4px 8px; font-size: 11px;">sample</button>
-                    <button type="button" onclick="insertSample('SELECT c.name, o.total FROM customers c JOIN orders o ON c.id = o.customer_id')" style="background: none; color: #b2b7bb; text-decoration: underline; padding: 4px 8px; font-size: 11px;">join</button>
-                    <button type="button" onclick="clearQuery()" style="background: none; color: #b2b7bb; text-decoration: underline; padding: 4px 8px; font-size: 11px;">clear</button>
+            <div class="flex space-x-4">
+                <!-- Query Input -->
+                <div class="flex-1">
+                    <textarea id="query-input" 
+                              class="w-full h-24 bg-dark-950 border border-border-color rounded-lg px-4 py-3 
+                                     font-mono text-sm text-text-primary placeholder-text-muted resize-none
+                                     focus:border-primary-500 focus:ring-1 focus:ring-primary-500 focus:outline-none
+                                     transition-colors"
+                              placeholder="-- Enter your SQL query here (e.g., SELECT * FROM customers WHERE city = 'New York')"
+                              rows="3"></textarea>
                 </div>
-            </form>
+                
+                <!-- Execute Button -->
+                <div class="flex flex-col justify-center">
+                    <button id="execute-btn" 
+                            onclick="executeQuery()"
+                            class="px-6 py-3 bg-primary-500 hover:bg-primary-600 text-white font-medium rounded-lg transition-colors
+                                   focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-dark-900
+                                   inline-flex items-center space-x-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h1m4 0h1M9 16v-6a2 2 0 012-2h2a2 2 0 012 2v6"/>
+                        </svg>
+                        <span>Execute</span>
+                    </button>
+                    
+                    <!-- Loading Indicator -->
+                    <div id="loading-indicator" class="hidden mt-2 flex items-center justify-center space-x-2 text-primary-500 text-sm">
+                        <div class="animate-spin rounded-full h-4 w-4 border-2 border-primary-500 border-t-transparent"></div>
+                        <span>Running...</span>
+                    </div>
+                </div>
+            </div>
         </div>
-
-        <!-- Results -->
-        <div id="results-section"></div>
     </div>
-
-    <script>
-        function toggleSchema(tableName) {
-            const schemaDiv = document.getElementById(`schema-${tableName}`);
-            const toggle = document.getElementById(`toggle-${tableName}`);
+    
+    <!-- Third Row: Query Results (Hidden initially) -->
+    <div id="results-section" class="hidden flex-shrink-0 bg-dark-800 border-t border-border-color max-h-96">
+        <div class="w-full flex flex-col">
+            <!-- Results Header -->
+            <div class="flex-shrink-0 bg-dark-900 border-b border-border-color p-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-text-primary flex items-center">
+                        <svg class="w-5 h-5 mr-2 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/>
+                        </svg>
+                        Query Results
+                        <span id="result-count" class="ml-2 text-sm text-text-muted bg-dark-700 px-2 py-1 rounded"></span>
+                    </h3>
+                    <button onclick="closeResults()" class="text-text-muted hover:text-red-400 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
             
-            if (schemaDiv.style.display === 'none') {
-                schemaDiv.style.display = 'block';
-                toggle.textContent = 'hide';
-            } else {
-                schemaDiv.style.display = 'none';
-                toggle.textContent = 'schema';
-            }
-        }
+            <!-- Results Data (Scrollable both ways) -->
+            <div class="flex-1 overflow-auto p-4 custom-scrollbar" id="results-data">
+                <!-- Results will be populated here -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
 
-        function insertSample(query) {
-            document.getElementById('query-input').value = query;
-            syncQuery();
-            htmx.trigger('#query-input', 'keyup');
-        }
-
-        function clearQuery() {
-            document.getElementById('query-input').value = '';
-            document.getElementById('hidden-query').value = '';
-            document.getElementById('results-section').innerHTML = '';
-            // Trigger analysis to reset highlighting
-            htmx.trigger('#query-input', 'keyup');
-        }
-
-        function syncQuery() {
-            const query = document.getElementById('query-input').value;
-            document.getElementById('hidden-query').value = query;
-        }
-
-        // Auto-resize textarea and sync query
-        document.addEventListener('DOMContentLoaded', function() {
-            const queryInput = document.getElementById('query-input');
-            queryInput.addEventListener('input', function() {
-                this.style.height = 'auto';
-                this.style.height = Math.max(80, this.scrollHeight) + 'px';
-                syncQuery();
-            });
-            
-            // Sync on form submit
-            document.querySelector('form').addEventListener('submit', syncQuery);
-        });
-    </script>
-</body>
-</html>
+{% block scripts %}
+<script src="/static/js/main.js"></script>
+{% endblock %}

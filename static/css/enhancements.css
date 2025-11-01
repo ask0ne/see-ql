@@ -1,105 +1,311 @@
-/* Minimal Dark Theme SQL Visualizer */
+/* SeeQL - Modern CSS Enhancements */
+/* This file provides additional styling for components that need custom CSS beyond Tailwind */
 
-/* Reset and base */
-* {
-    margin: 0;
+/* Component-specific styles */
+
+/* Schema Cards Hover Effects */
+.schema-card {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.schema-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+}
+
+/* Query Editor Enhancements */
+.query-editor-container {
+    position: relative;
+}
+
+.query-editor-container::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #ba8f72, transparent);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.query-editor-container:focus-within::before {
+    opacity: 1;
+}
+
+/* Results Table Animations */
+@keyframes slideInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.results-enter {
+    animation: slideInUp 0.5s ease-out;
+}
+
+/* Highlighting System */
+.highlight-pulse {
+    animation: highlight-pulse 2s ease-in-out;
+}
+
+@keyframes highlight-pulse {
+    0%, 100% { 
+        background-color: rgba(186, 143, 114, 0.1); 
+    }
+    50% { 
+        background-color: rgba(186, 143, 114, 0.3); 
+    }
+}
+
+/* Table Row Hover Effects */
+.table-row-hover {
+    transition: all 0.15s ease;
+}
+
+.table-row-hover:hover {
+    background-color: rgba(186, 143, 114, 0.05) !important;
+    transform: scale(1.002);
+}
+
+/* Loading States */
+.skeleton {
+    background: linear-gradient(90deg, #1e2025 25%, #272932 50%, #1e2025 75%);
+    background-size: 200% 100%;
+    animation: skeleton-loading 1.5s infinite;
+}
+
+@keyframes skeleton-loading {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* Toast Animations */
+@keyframes toast-slide-in {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes toast-slide-out {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+}
+
+.toast-enter {
+    animation: toast-slide-in 0.3s ease-out;
+}
+
+.toast-exit {
+    animation: toast-slide-out 0.3s ease-in;
+}
+
+/* Custom Scrollbars */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #1e2025;
+    border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #ba8f72;
+    border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #c49984;
+}
+
+/* Code Syntax Highlighting */
+.sql-keyword { 
+    color: #7c3aed; 
+    font-weight: 600; 
+}
+
+.sql-string { 
+    color: #059669; 
+}
+
+.sql-number { 
+    color: #dc2626; 
+}
+
+.sql-comment { 
+    color: #6b7280; 
+    font-style: italic; 
+}
+
+.sql-function { 
+    color: #0ea5e9; 
+}
+
+.sql-operator { 
+    color: #ba8f72; 
+}
+
+/* Responsive Grid Enhancements */
+@media (max-width: 640px) {
+    .responsive-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* Focus Ring Styles */
+.focus-ring:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(186, 143, 114, 0.5);
+}
+
+/* Button Hover Effects */
+.btn-glow:hover {
+    box-shadow: 0 0 20px rgba(186, 143, 114, 0.4);
+}
+
+/* Modal Backdrop Blur */
+.modal-backdrop {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+/* Progress Bar */
+.progress-bar {
+    height: 2px;
+    background: linear-gradient(90deg, #ba8f72, #c49984, #ba8f72);
+    background-size: 200% 100%;
+    animation: progress-animation 2s ease-in-out infinite;
+}
+
+@keyframes progress-animation {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* Utility Classes */
+.gradient-text {
+    background: linear-gradient(135deg, #ba8f72, #c49984);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.glassmorphism {
+    background: rgba(39, 41, 50, 0.8);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(186, 143, 114, 0.2);
+}
+
+/* Print Styles */
+@media print {
+    .no-print {
+        display: none !important;
+    }
+    
+    .print-break-before {
+        break-before: page;
+    }
+}
+
+/* High Contrast Mode Support */
+@media (prefers-contrast: high) {
+    .border-border-color {
+        border-color: #ffffff !important;
+    }
+    
+    .text-text-muted {
+        color: #cccccc !important;
+    }
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Dark Mode Overrides (for future theme switching) */
+.light-mode {
+    --color-primary: #8b6854;
+    --color-bg: #ffffff;
+    --color-text: #1f2937;
+    --color-border: #e5e7eb;
+}
+
+/* Component Loading States */
+.component-loading {
+    pointer-events: none;
+    opacity: 0.6;
+    position: relative;
+}
+
+.component-loading::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 2px solid #ba8f72;
+    border-radius: 50%;
+    border-top-color: transparent;
+    animation: spin 1s linear infinite;
+}
+
+/* Accessibility Improvements */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
     padding: 0;
-    box-sizing: border-box;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
-/* HTMX indicators */
-.htmx-indicator { 
-    display: none; 
+/* Focus Visible Support */
+.focus-visible:focus-visible {
+    outline: 2px solid #ba8f72;
+    outline-offset: 2px;
 }
 
-.htmx-request .htmx-indicator { 
-    display: inline; 
+/* Selection Styles */
+::selection {
+    background-color: rgba(186, 143, 114, 0.3);
 }
 
-/* Minimal overrides */
-.mono {
-    font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, monospace !important;
+::-moz-selection {
+    background-color: rgba(186, 143, 114, 0.3);
 }
-
-/* Syntax Highlighting Styles */
-.sql-keyword {
-    color: #7c3aed;
-    font-weight: 600;
-}
-
-.sql-string {
-    color: #059669;
-}
-
-.sql-number {
-    color: #dc2626;
-}
-
-.sql-comment {
-    color: #6b7280;
-    font-style: italic;
-}
-
-.sql-function {
-    color: #0891b2;
-    font-weight: 500;
-}
-
-.sql-table {
-    color: #ea580c;
-    font-weight: 500;
-}
-
-.sql-column {
-    color: #1d4ed8;
-}
-
-/* Enhanced Highlighting Classes */
-.table-highlight {
-    background: linear-gradient(135deg, #fef3c7 0%, #fed7aa 100%);
-    border: 2px solid #f59e0b;
-    box-shadow: 0 2px 4px rgba(245, 158, 11, 0.2);
-    animation: highlightPulse 2s ease-in-out;
-}
-
-.column-highlight {
-    background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-    border: 2px solid #3b82f6;
-    box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
-    animation: highlightPulse 2s ease-in-out;
-}
-
-.row-highlight {
-    background: linear-gradient(90deg, #dcfce7 0%, #bbf7d0 100%);
-    border-left: 4px solid #22c55e;
-    animation: slideIn 0.5s ease-out;
-}
-
-.join-highlight {
-    background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);
-    border: 2px solid #ec4899;
-    box-shadow: 0 2px 4px rgba(236, 72, 153, 0.2);
-}
-
-.condition-highlight {
-    background: linear-gradient(135deg, #fff7ed 0%, #fed7aa 100%);
-    border: 2px solid #fb923c;
-    box-shadow: 0 2px 4px rgba(251, 146, 60, 0.2);
-}
-
-/* Animations */
-@keyframes highlightPulse {
-    0% {
-        transform: scale(1);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-    50% {
-        transform: scale(1.02);
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-    }
-    100% {
-        transform: scale(1);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }
 }
 

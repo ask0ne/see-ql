@@ -468,6 +468,9 @@ class SQLParser:
                             result['highlighted_columns'], 
                             result['highlighted_rows']
                         )
+                else:
+                    # If no WHERE clause, highlight all rows for selected tables
+                    result['highlighted_rows'] = {table: {'all_rows': True} for table in tables}
             
             # Generate explanation
             result['explanation'] = self._generate_explanation(result)
@@ -562,7 +565,7 @@ class SQLParser:
         return columns
     
     def _extract_where_conditions_from_tokens(self, tokens):
-        """Extract WHERE clause conditions"""
+        """Extract WHERE clause conditions with support for various operators"""
         conditions = {}
         in_where = False
         condition_tokens = []
@@ -575,16 +578,36 @@ class SQLParser:
             elif in_where and token.value.strip():
                 condition_tokens.append(token.value)
         
-        # Parse simple conditions like "id = 5" or "name = 'John'"
+        # Parse conditions with various operators
         if condition_tokens:
             condition_text = ' '.join(condition_tokens).strip()
-            # Simple regex to match column = value patterns
             import re
-            matches = re.findall(r'(\w+)\s*=\s*([^\s]+)', condition_text, re.IGNORECASE)
-            for column, value in matches:
-                # Clean up the value (remove quotes)
-                clean_value = value.strip().strip("'\"")
-                conditions[column.lower()] = clean_value
+            
+            # Match patterns: column operator value
+            patterns = [
+                (r'(\w+)\s*>\s*([^\s\)]+)', ' > '),  # Greater than
+                (r'(\w+)\s*<\s*([^\s\)]+)', ' < '),  # Less than
+                (r'(\w+)\s*>=\s*([^\s\)]+)', ' >= '),  # Greater than or equal
+                (r'(\w+)\s*<=\s*([^\s\)]+)', ' <= '),  # Less than or equal
+                (r'(\w+)\s*=\s*([^\s\)]+)', ' = '),   # Equal
+                (r'(\w+)\s*!=\s*([^\s\)]+)', ' != '), # Not equal
+                (r'(\w+)\s*<>\s*([^\s\)]+)', ' <> '), # Not equal (alternative)
+                (r'(\w+)\s+LIKE\s+([^\s\)]+)', ' LIKE '), # LIKE
+            ]
+            
+            for pattern, operator in patterns:
+                matches = re.findall(pattern, condition_text, re.IGNORECASE)
+                for column, value in matches:
+                    # Clean up the value (remove quotes but preserve for strings)
+                    clean_value = value.strip()
+                    if clean_value.startswith("'") and clean_value.endswith("'"):
+                        clean_value = clean_value[1:-1]  # Remove quotes for storage
+                    elif clean_value.startswith('"') and clean_value.endswith('"'):
+                        clean_value = clean_value[1:-1]  # Remove quotes for storage
+                    
+                    # Store condition as "column operator value" for easier parsing
+                    condition_key = f"{column.lower()}{operator}{clean_value}"
+                    conditions[condition_key] = True
         
         return conditions
     
@@ -595,13 +618,27 @@ class SQLParser:
         # For each table, determine which rows match the WHERE conditions
         for table in tables:
             if where_conditions:
-                # Create a unique identifier for the row based on conditions
-                row_conditions = []
-                for column, value in where_conditions.items():
-                    row_conditions.append(f"{column}={value}")
+                # Store the actual WHERE conditions for JavaScript evaluation
+                table_conditions = {}
+                for condition_key, condition_value in where_conditions.items():
+                    # Parse conditions like "customer_id > 5", "city = 'New York'"
+                    if ' > ' in condition_key:
+                        column, value = condition_key.split(' > ')
+                        table_conditions[f"{column.strip()} > {value.strip()}"] = True
+                    elif ' < ' in condition_key:
+                        column, value = condition_key.split(' < ')
+                        table_conditions[f"{column.strip()} < {value.strip()}"] = True
+                    elif ' = ' in condition_key:
+                        column, value = condition_key.split(' = ')
+                        table_conditions[f"{column.strip()} = {value.strip()}"] = True
+                    elif ' LIKE ' in condition_key:
+                        column, value = condition_key.split(' LIKE ')
+                        table_conditions[f"{column.strip()} LIKE {value.strip()}"] = True
+                    else:
+                        # Simple column = value
+                        table_conditions[f"{condition_key} = {condition_value}"] = True
                 
-                if row_conditions:
-                    highlighted_rows[table] = set([','.join(sorted(row_conditions))])
+                highlighted_rows[table] = table_conditions
         
         return highlighted_rows
     

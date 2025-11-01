@@ -23,7 +23,8 @@ class QueryExecutor:
             
             return {
                 'success': True,
-                'data': results,
+                'rows': results,  # Changed from 'data' to 'rows' to match frontend expectation
+                'data': results,  # Keep 'data' for backward compatibility
                 'metadata': metadata,
                 'row_count': len(results),
                 'column_count': len(results[0]) if results else 0
@@ -33,6 +34,7 @@ class QueryExecutor:
             return {
                 'success': False,
                 'error': str(e),
+                'rows': [],
                 'data': [],
                 'metadata': {},
                 'row_count': 0,
